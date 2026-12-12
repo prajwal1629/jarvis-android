@@ -333,20 +333,14 @@ while (conversationHistory.size() > 12) {
     }
 
     @Override
-    protected void onDestroy() {
-        executor.shutdownNow();
+protected void onDestroy() {
+    executor.shutdownNow();
 
-        if (tts != null) {
-            tts.stop();
-            tts.shutdown();
-        }
-
-        super.onDestroy();
+    if (tts != null) {
+        tts.stop();
+        tts.shutdown();
     }
 
-
-    // Existing code
-
-    // Blank space for new code
-
-}}
+    super.onDestroy();
+}
+}
