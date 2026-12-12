@@ -1,6 +1,7 @@
 
 package com.prajwal.jarvis;
 
+import android.speech.SpeechRecognizer;
 import android.app.Activity;
 import android.os.Bundle;
 import android.Manifest;
@@ -37,6 +38,8 @@ public class MainActivity extends Activity {
 
     private static final int REQUEST_MIC = 100;
     private static final int REQUEST_VOICE = 101;
+    private boolean wakeWordEnabled = false;
+private boolean isListeningForWakeWord = false;
 
     private static final String WORKER_URL =
         "https://jarvis-gemini.prajwalx1629.workers.dev";
