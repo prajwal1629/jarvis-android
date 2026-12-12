@@ -214,8 +214,8 @@ public class MainActivity extends Activity {
                 connection = (HttpURLConnection) url.openConnection();
 
                 connection.setRequestMethod("POST");
-                connection.setConnectTimeout(15000);
-                connection.setReadTimeout(45000);
+                connection.setConnectTimeout(20000);
+                connection.setReadTimeout(90000);
                 connection.setDoOutput(true);
 
                 connection.setRequestProperty(
@@ -289,12 +289,13 @@ public class MainActivity extends Activity {
                 }
 
             } catch (Exception e) {
-                runOnUiThread(() -> {
-                    status.setText("CONNECTION FAILED");
-                    result.setText(
-                        "Could not connect. Check internet and try again."
-                    );
-                });
+    String errorMessage = e.getClass().getSimpleName()
+            + ": " + e.getMessage();
+
+    runOnUiThread(() -> {
+        status.setText("REQUEST FAILED");
+        result.setText(errorMessage);
+    });
 
             } finally {
                 if (connection != null) {
