@@ -47,7 +47,9 @@ public class MainActivity extends Activity {
     private TextToSpeech tts;
 
     private final ExecutorService executor =
-        Executors.newSingleThreadExecutor();
+    Executors.newSingleThreadExecutor();
+    private final ArrayList<JSONObject> conversationHistory =
+    new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -227,7 +229,15 @@ public class MainActivity extends Activity {
                 );
 
                 JSONObject body = new JSONObject();
-                body.put("message", message);
+body.put("message", message);
+
+JSONArray historyJson = new JSONArray();
+
+for (JSONObject item : conversationHistory) {
+    historyJson.put(item);
+}
+
+body.put("history", historyJson);
 
                 byte[] payload = body.toString().getBytes("UTF-8");
 
@@ -262,6 +272,20 @@ public class MainActivity extends Activity {
                     String reply = json.optString(
                         "reply", "I could not generate an answer."
                     );
+                    JSONObject userMessage = new JSONObject();
+userMessage.put("role", "user");
+userMessage.put("text", message);
+
+JSONObject assistantMessage = new JSONObject();
+assistantMessage.put("role", "model");
+assistantMessage.put("text", reply);
+
+conversationHistory.add(userMessage);
+conversationHistory.add(assistantMessage);
+
+while (conversationHistory.size() > 12) {
+    conversationHistory.remove(0);
+}
 
                     runOnUiThread(() -> {
                         status.setText("JARVIS ONLINE");
