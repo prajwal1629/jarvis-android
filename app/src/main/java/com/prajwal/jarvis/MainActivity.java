@@ -1,7 +1,6 @@
 
 package com.prajwal.jarvis;
 
-import android.speech.SpeechRecognizer;
 import android.app.Activity;
 import android.os.Bundle;
 import android.Manifest;
@@ -10,7 +9,6 @@ import android.content.pm.PackageManager;
 import android.speech.RecognizerIntent;
 import android.speech.tts.TextToSpeech;
 import android.view.Gravity;
-import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.content.Context;
 import android.text.InputType;
@@ -38,8 +36,7 @@ public class MainActivity extends Activity {
 
     private static final int REQUEST_MIC = 100;
     private static final int REQUEST_VOICE = 101;
-    private boolean wakeWordEnabled = false;
-private boolean isListeningForWakeWord = false;
+    private static final int REQUEST_WAKE_SERVICE = 102;
 
     private static final String WORKER_URL =
         "https://jarvis-gemini.prajwalx1629.workers.dev";
@@ -50,9 +47,10 @@ private boolean isListeningForWakeWord = false;
     private TextToSpeech tts;
 
     private final ExecutorService executor =
-    Executors.newSingleThreadExecutor();
+        Executors.newSingleThreadExecutor();
+
     private final ArrayList<JSONObject> conversationHistory =
-    new ArrayList<>();
+        new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,11 +95,16 @@ private boolean isListeningForWakeWord = false;
         micButton.setText("SPEAK TO JARVIS");
         micButton.setOnClickListener(v -> startVoice());
 
+        Button serviceButton = new Button(this);
+        serviceButton.setText("START BACKGROUND SERVICE");
+        serviceButton.setOnClickListener(v -> startBackgroundService());
+
         layout.addView(title);
         layout.addView(status);
         layout.addView(tokenInput);
         layout.addView(result);
         layout.addView(micButton);
+        layout.addView(serviceButton);
 
         setContentView(layout);
 
@@ -110,6 +113,40 @@ private boolean isListeningForWakeWord = false;
                 tts.setLanguage(Locale.getDefault());
             }
         });
+    }
+
+    private void startBackgroundService() {
+
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+
+            requestPermissions(
+                new String[]{Manifest.permission.RECORD_AUDIO},
+                REQUEST_WAKE_SERVICE
+            );
+            return;
+        }
+
+        launchBackgroundService();
+    }
+
+    private void launchBackgroundService() {
+        try {
+            Intent serviceIntent =
+                new Intent(this, WakeWordService.class);
+
+            startForegroundService(serviceIntent);
+
+            status.setText("BACKGROUND SERVICE STARTED");
+            result.setText(
+                "JARVIS background service is running."
+            );
+
+        } catch (Exception e) {
+            status.setText("SERVICE START FAILED");
+            result.setText(e.getClass().getSimpleName()
+                + ": " + e.getMessage());
+        }
     }
 
     private void startVoice() {
@@ -167,11 +204,16 @@ private boolean isListeningForWakeWord = false;
             requestCode, permissions, grantResults
         );
 
-        if (requestCode == REQUEST_MIC &&
-                grantResults.length > 0 &&
+        if (grantResults.length > 0 &&
                 grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            openVoiceRecognition();
-        } else if (requestCode == REQUEST_MIC) {
+
+            if (requestCode == REQUEST_MIC) {
+                openVoiceRecognition();
+            } else if (requestCode == REQUEST_WAKE_SERVICE) {
+                launchBackgroundService();
+            }
+
+        } else {
             status.setText("Microphone permission denied");
         }
     }
@@ -232,15 +274,15 @@ private boolean isListeningForWakeWord = false;
                 );
 
                 JSONObject body = new JSONObject();
-body.put("message", message);
+                body.put("message", message);
 
-JSONArray historyJson = new JSONArray();
+                JSONArray historyJson = new JSONArray();
 
-for (JSONObject item : conversationHistory) {
-    historyJson.put(item);
-}
+                for (JSONObject item : conversationHistory) {
+                    historyJson.put(item);
+                }
 
-body.put("history", historyJson);
+                body.put("history", historyJson);
 
                 byte[] payload = body.toString().getBytes("UTF-8");
 
@@ -275,20 +317,21 @@ body.put("history", historyJson);
                     String reply = json.optString(
                         "reply", "I could not generate an answer."
                     );
+
                     JSONObject userMessage = new JSONObject();
-userMessage.put("role", "user");
-userMessage.put("text", message);
+                    userMessage.put("role", "user");
+                    userMessage.put("text", message);
 
-JSONObject assistantMessage = new JSONObject();
-assistantMessage.put("role", "model");
-assistantMessage.put("text", reply);
+                    JSONObject assistantMessage = new JSONObject();
+                    assistantMessage.put("role", "model");
+                    assistantMessage.put("text", reply);
 
-conversationHistory.add(userMessage);
-conversationHistory.add(assistantMessage);
+                    conversationHistory.add(userMessage);
+                    conversationHistory.add(assistantMessage);
 
-while (conversationHistory.size() > 12) {
-    conversationHistory.remove(0);
-}
+                    while (conversationHistory.size() > 12) {
+                        conversationHistory.remove(0);
+                    }
 
                     runOnUiThread(() -> {
                         status.setText("JARVIS ONLINE");
@@ -316,13 +359,14 @@ while (conversationHistory.size() > 12) {
                 }
 
             } catch (Exception e) {
-    String errorMessage = e.getClass().getSimpleName()
-            + ": " + e.getMessage();
+                String errorMessage =
+                    e.getClass().getSimpleName()
+                    + ": " + e.getMessage();
 
-    runOnUiThread(() -> {
-        status.setText("REQUEST FAILED");
-        result.setText(errorMessage);
-    });
+                runOnUiThread(() -> {
+                    status.setText("REQUEST FAILED");
+                    result.setText(errorMessage);
+                });
 
             } finally {
                 if (connection != null) {
@@ -333,14 +377,14 @@ while (conversationHistory.size() > 12) {
     }
 
     @Override
-protected void onDestroy() {
-    executor.shutdownNow();
+    protected void onDestroy() {
+        executor.shutdownNow();
 
-    if (tts != null) {
-        tts.stop();
-        tts.shutdown();
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+        }
+
+        super.onDestroy();
     }
-
-    super.onDestroy();
-}
 }
